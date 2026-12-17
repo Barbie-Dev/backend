@@ -135,6 +135,51 @@ describe.skipIf(!dbAvailable)('dispute routes (integration)', () => {
       ]);
   });
 
+  it('paginates only the signed-in uploader’s evidence within a shared case', async () => {
+    const uploader = await registerWithWallet();
+    const other = await registerWithWallet();
+    const chainDeliveryId = await seedDispute(uploader.address);
+    const dispute = await prisma.dispute.findUniqueOrThrow({ where: { chainDeliveryId } });
+    const [older, newer] = await Promise.all([1, 3].map((day) => prisma.evidence.create({
+      data: {
+        disputeId: dispute.id,
+        hash: String(day).repeat(64),
+        storageUrl: 'unused',
+        contentType: 'image/png',
+        uploadedBy: uploader.address,
+        uploadedByUserId: uploader.userId,
+        createdAt: new Date(Date.UTC(2026, 0, day)),
+      },
+    })));
+    await prisma.evidence.create({
+      data: {
+        disputeId: dispute.id,
+        hash: '2'.repeat(64),
+        storageUrl: 'unused',
+        contentType: 'image/png',
+        uploadedBy: other.address,
+        uploadedByUserId: other.userId,
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+      },
+    });
+
+    async function readPage(offset: number) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/disputes/evidence/mine?limit=1&offset=${offset}`,
+        headers: { authorization: `Bearer ${uploader.accessToken}` },
+      });
+      expect(response.statusCode).toBe(200);
+      const { items, nextOffset } = response.json<
+        SuccessBody<{ items: Array<{ id: string }>; nextOffset: number | null }>
+      >().data;
+      return { ids: items.map(({ id }) => id), nextOffset };
+    }
+
+    expect(await readPage(0)).toEqual({ ids: [newer.id], nextOffset: 1 });
+    expect(await readPage(1)).toEqual({ ids: [older.id], nextOffset: null });
+  });
+
   it('gets a single dispute by chain delivery id, with an empty evidence list', async () => {
     const chainDeliveryId = await seedDispute();
 

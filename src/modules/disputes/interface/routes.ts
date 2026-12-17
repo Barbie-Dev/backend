@@ -1,4 +1,5 @@
 import type { createGetWeeklyClearanceUseCase } from '../application/get-weekly-clearance.js';
+import type { createListSubmittedEvidenceUseCase } from '../application/list-submitted-evidence.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authenticate, ok, requireRole, requireUser } from '../../../shared/http/index.js';
 import type { EvidenceWithVerification, GetDisputeResult } from '../application/index.js';
@@ -21,10 +22,13 @@ import {
   uploadEvidenceResponseSchema,
   weeklyClearanceQuerySchema,
   weeklyClearanceResponseSchema,
+  submittedEvidenceQuerySchema,
+  submittedEvidenceResponseSchema,
 } from './schemas.js';
 import { apiErrorResponseSchema } from '../../../shared/validation/api-error-response.js';
 
 export interface DisputeUseCases {
+  listSubmittedEvidence: ReturnType<typeof createListSubmittedEvidenceUseCase>;
   getWeeklyClearance: ReturnType<typeof createGetWeeklyClearanceUseCase>;
   getDispute: ReturnType<typeof createGetDisputeUseCase>;
   uploadEvidence: ReturnType<typeof createUploadEvidenceUseCase>;
@@ -99,6 +103,26 @@ export function createDisputeRoutes(
 ): FastifyPluginAsyncZod {
   const uploadEvidenceBodySchemaWithLimit = createUploadEvidenceBodySchema(config.evidenceMaxBytes);
   return async function disputeRoutes(app) {
+    app.get(
+      '/disputes/evidence/mine',
+      {
+        onRequest: authenticate,
+        schema: {
+          description: 'Lists evidence submitted by the authenticated account, newest first.',
+          security: [{ bearerAuth: [] }],
+          querystring: submittedEvidenceQuerySchema,
+          response: {
+            200: submittedEvidenceResponseSchema,
+            400: apiErrorResponseSchema,
+            401: apiErrorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        void reply.status(200).send(ok(await useCases.listSubmittedEvidence(requireUser(request).id, request.query)));
+      },
+    );
+
     app.get(
       '/disputes/weekly-clearance',
       {

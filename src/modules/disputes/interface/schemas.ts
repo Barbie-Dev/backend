@@ -205,3 +205,22 @@ export const weeklyClearanceResponseSchema = z.object({
     netChange: z.number().int(),
   })),
 });
+
+export const submittedEvidenceQuerySchema = z.object({
+  offset: z.coerce.number().int().nonnegative().default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+}).strict();
+
+export const submittedEvidenceResponseSchema = z.object({
+  data: z.object({
+    items: z.array(z.object({
+      id: z.string().uuid(),
+      chainDeliveryId,
+      hash: z.string(),
+      contentType: z.string(),
+      uploadedBy: z.string(),
+      createdAt: z.string().datetime(),
+    })),
+    nextOffset: z.number().int().nonnegative().nullable(),
+  }),
+});

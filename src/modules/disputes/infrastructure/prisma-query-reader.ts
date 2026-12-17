@@ -1,8 +1,32 @@
 import type { PrismaClient } from '@prisma/client';
+import type { SubmittedEvidenceReader } from '../application/list-submitted-evidence.js';
 import type { WeeklyClearanceReader } from '../application/get-weekly-clearance.js';
 
-export function createPrismaDisputeQueryReader(prisma: PrismaClient): WeeklyClearanceReader {
+export function createPrismaDisputeQueryReader(
+  prisma: PrismaClient,
+): WeeklyClearanceReader & SubmittedEvidenceReader {
   return {
+    async listSubmittedEvidence(userId, offset, limit) {
+      const rows = await prisma.evidence.findMany({
+        where: { uploadedByUserId: userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: offset,
+        take: limit,
+        select: {
+          id: true,
+          hash: true,
+          contentType: true,
+          uploadedBy: true,
+          createdAt: true,
+          dispute: { select: { chainDeliveryId: true } },
+        },
+      });
+      return rows.map(({ dispute, ...evidence }) => ({
+        ...evidence,
+        chainDeliveryId: dispute.chainDeliveryId,
+      }));
+    },
+
     getWeeklyClearance() {
       // Prisma stores these timestamps as UTC in PostgreSQL timestamp columns.
       return prisma.$queryRaw`

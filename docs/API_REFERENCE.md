@@ -208,3 +208,16 @@ are counted by `raisedAt` and resolutions by `resolvedAt` for resolved cases,
 so a case can contribute to two different weeks. Weeks without activity are
 omitted. Unexpected query parameters return 400. Missing or invalid
 credentials return 401 and insufficient roles return 403.
+
+## My submitted dispute evidence
+
+`GET /api/v1/disputes/evidence/mine` requires a bearer token. Optional query
+parameters are `offset` (a nonnegative integer, default 0) and `limit` (1–100,
+default 25). HTTP 200 returns `data.items` and `data.nextOffset`. Each item
+includes `id`, `chainDeliveryId`, `hash`, `contentType`, `uploadedBy`, and
+`createdAt`. Items are ordered by creation time descending and then evidence ID
+descending. Use `nextOffset` for the next page. A null value indicates the last
+page. Only evidence whose recorded uploader account matches the signed-in
+account is included. Rows without a recorded uploader account are excluded.
+Invalid or unexpected query parameters return 400. Missing or invalid
+credentials return 401.
