@@ -232,3 +232,14 @@ ascending, then by numeric chain delivery ID. A fresh evidence submission
 excludes the case for that cutoff. Missing or invalid cutoffs and unexpected
 query parameters return 400. Missing or invalid credentials return 401 and
 insufficient roles return 403.
+
+## Driver fleet invitations
+
+`GET /api/v1/fleets/invitations/{driverAddress}` requires a bearer token and
+a valid Stellar wallet address. It accepts no query parameters. HTTP 200
+returns `data` with the pending invitations across fleets, including membership
+`id`, `chainFleetId`, `ownerAddress`, and `invitedAt`. Accepted and removed
+memberships are excluded. Results are ordered by invitation time descending,
+then by numeric chain fleet ID ascending. A wallet with no pending invitations
+receives an empty array. Invalid addresses or unexpected query parameters
+return 400. Missing or invalid credentials return 401.

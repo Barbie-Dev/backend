@@ -1,3 +1,4 @@
+import type { createListDriverInvitationsUseCase } from '../application/list-driver-invitations.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authenticate, ok } from '../../../shared/http/index.js';
 import type { FleetDriver, FleetWithDrivers } from '../domain/index.js';
@@ -18,9 +19,14 @@ import {
   removeDriverFromFleetBodySchema,
   transactionResponseSchema,
   updateFleetTreasuryBodySchema,
+  driverInvitationsQuerySchema,
+  driverInvitationsResponseSchema,
+  driverInvitationsParamsSchema,
 } from './schemas.js';
+import { apiErrorResponseSchema } from '../../../shared/validation/api-error-response.js';
 
 export interface FleetUseCases {
+  listDriverInvitations: ReturnType<typeof createListDriverInvitationsUseCase>;
   getFleet: ReturnType<typeof createGetFleetUseCase>;
   getPayoutAddress: ReturnType<typeof createGetPayoutAddressUseCase>;
   buildTransactions: ReturnType<typeof createBuildFleetTransactionsUseCases>;
@@ -52,6 +58,27 @@ function serializeFleet(fleet: FleetWithDrivers) {
 
 export function createFleetRoutes(useCases: FleetUseCases): FastifyPluginAsyncZod {
   return async function fleetRoutes(app) {
+    app.get(
+      '/fleets/invitations/:driverAddress',
+      {
+        onRequest: authenticate,
+        schema: {
+          description: 'Lists pending fleet invitations for a driver wallet. No query parameters.',
+          security: [{ bearerAuth: [] }],
+          params: driverInvitationsParamsSchema,
+          querystring: driverInvitationsQuerySchema,
+          response: {
+            200: driverInvitationsResponseSchema,
+            400: apiErrorResponseSchema,
+            401: apiErrorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        void reply.status(200).send(ok(await useCases.listDriverInvitations(request.params.driverAddress)));
+      },
+    );
+
     app.get(
       '/fleets/:chainFleetId',
       {

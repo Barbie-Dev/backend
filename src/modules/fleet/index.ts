@@ -1,5 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { PrismaClient } from '@prisma/client';
+import { createListDriverInvitationsUseCase } from './application/list-driver-invitations.js';
+import { createPrismaFleetQueryReader } from './infrastructure/prisma-query-reader.js';
 import { getConfig } from '../../shared/config/index.js';
 import { getSorobanClient } from '../../blockchain/index.js';
 import { BlockchainError } from '../../shared/errors/index.js';
@@ -46,7 +48,9 @@ export function createFleetModule(prisma: PrismaClient): FastifyPluginAsyncZod {
   const syncFleetFromEvent = createSyncFleetFromEventUseCase({ fleetRepository });
   subscribeFleetEventSync(syncFleetFromEvent);
 
+  const queryReader = createPrismaFleetQueryReader(prisma);
   const useCases = {
+    listDriverInvitations: createListDriverInvitationsUseCase(queryReader),
     getFleet: createGetFleetUseCase({ fleetRepository }),
     getPayoutAddress: createGetPayoutAddressUseCase({ contractReader: contractClient }),
     buildTransactions: createBuildFleetTransactionsUseCases({

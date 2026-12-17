@@ -93,3 +93,14 @@ export const removeDriverFromFleetBodySchema = z.object({
   chainFleetId,
   driverAddress: stellarAddress,
 });
+
+export const driverInvitationsParamsSchema = z.object({ driverAddress: stellarAddress });
+export const driverInvitationsQuerySchema = z.object({}).strict();
+export const driverInvitationsResponseSchema = z.object({
+  data: z.array(z.object({
+    id: z.string().uuid(),
+    chainFleetId,
+    ownerAddress: z.string(),
+    invitedAt: z.string().datetime(),
+  })),
+});

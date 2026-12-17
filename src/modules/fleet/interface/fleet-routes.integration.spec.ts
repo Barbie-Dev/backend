@@ -20,6 +20,7 @@ describe.skipIf(!dbAvailable)('fleet routes (integration)', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   const prisma = new PrismaClient();
   const createdChainIds: bigint[] = [];
+  const createdUserIds: string[] = [];
 
   beforeAll(async () => {
     app = await buildApp();
@@ -30,6 +31,7 @@ describe.skipIf(!dbAvailable)('fleet routes (integration)', () => {
     if (createdChainIds.length > 0) {
       await prisma.fleet.deleteMany({ where: { chainFleetId: { in: createdChainIds } } });
     }
+    await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
     await prisma.$disconnect();
     await disconnectPrisma();
   });
@@ -51,6 +53,45 @@ describe.skipIf(!dbAvailable)('fleet routes (integration)', () => {
     });
     return chainFleetId;
   }
+
+  it('lists pending invitations across fleets and excludes accepted and removed memberships', async () => {
+    const user = await prisma.user.create({
+      data: { email: `fleet-invitations-${randomUUID()}@example.com`, passwordHash: 'unused' },
+    });
+    createdUserIds.push(user.id);
+    const token = signAccessToken({ sub: user.id, role: user.role });
+    const driverAddress = Keypair.random().publicKey();
+    const otherDriverAddress = Keypair.random().publicKey();
+    const earlier = new Date('2026-01-01T00:00:00Z');
+    const later = new Date('2026-01-02T00:00:00Z');
+
+    const olderInvitation = await seedFleet();
+    const newerInvitation = await seedFleet();
+    const accepted = await seedFleet();
+    const removed = await seedFleet();
+    const fleetRows = await prisma.fleet.findMany({
+      where: { chainFleetId: { in: [olderInvitation, newerInvitation, accepted, removed] } },
+    });
+    const fleetId = (chainFleetId: bigint) => fleetRows.find((row) => row.chainFleetId === chainFleetId)!.id;
+    await prisma.fleetDriver.createMany({
+      data: [
+        { fleetId: fleetId(olderInvitation), driverAddress, invitedAt: earlier },
+        { fleetId: fleetId(newerInvitation), driverAddress, invitedAt: later },
+        { fleetId: fleetId(accepted), driverAddress, status: 'ACTIVE', acceptedAt: later },
+        { fleetId: fleetId(removed), driverAddress, status: 'PENDING', removedAt: later },
+        { fleetId: fleetId(accepted), driverAddress: otherDriverAddress, invitedAt: earlier },
+      ],
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/fleets/invitations/${driverAddress}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json<SuccessBody<Array<{ chainFleetId: string }>>>().data.map((row) => row.chainFleetId))
+      .toEqual([newerInvitation.toString(), olderInvitation.toString()]);
+  });
 
   it('gets a single fleet by chain fleet id', async () => {
     const chainFleetId = await seedFleet();
