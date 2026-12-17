@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { PrismaClient } from '@prisma/client';
+import { createListStaleDisputesUseCase } from './application/list-stale-disputes.js';
 import { createListSubmittedEvidenceUseCase } from './application/list-submitted-evidence.js';
 import { createGetWeeklyClearanceUseCase } from './application/get-weekly-clearance.js';
 import { createPrismaDisputeQueryReader } from './infrastructure/prisma-query-reader.js';
@@ -110,6 +111,7 @@ export function createDisputesModule(prisma: PrismaClient): FastifyPluginAsyncZo
 
   const queryReader = createPrismaDisputeQueryReader(prisma);
   const useCases = {
+    listStaleDisputes: createListStaleDisputesUseCase(queryReader),
     listSubmittedEvidence: createListSubmittedEvidenceUseCase(queryReader),
     getWeeklyClearance: createGetWeeklyClearanceUseCase(queryReader),
     getDispute: createGetDisputeUseCase({

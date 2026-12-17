@@ -224,3 +224,14 @@ export const submittedEvidenceResponseSchema = z.object({
     nextOffset: z.number().int().nonnegative().nullable(),
   }),
 });
+
+export const staleDisputesQuerySchema = z.object({
+  cutoff: z.string().datetime().describe('UTC timestamp. Activity at or after this instant excludes a case.'),
+}).strict();
+
+export const staleDisputesResponseSchema = z.object({
+  data: z.array(z.object({
+    chainDeliveryId,
+    raisedAt: z.string().datetime(),
+  })),
+});

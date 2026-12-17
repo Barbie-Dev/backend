@@ -180,6 +180,43 @@ describe.skipIf(!dbAvailable)('dispute routes (integration)', () => {
     expect(await readPage(1)).toEqual({ ids: [older.id], nextOffset: null });
   });
 
+  it('excludes a stale open dispute after a fresh evidence upload', async () => {
+    const admin = await registerWithWallet('ADMIN');
+    const chainDeliveryId = await seedDispute(admin.address);
+    await prisma.dispute.update({
+      where: { chainDeliveryId },
+      data: { raisedAt: new Date('2019-12-31T00:00:00Z') },
+    });
+    const authorization = `Bearer ${admin.accessToken}`;
+    const readStaleIds = async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/disputes/stale?cutoff=2020-01-01T00:00:00Z',
+        headers: { authorization },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json<SuccessBody<Array<{ chainDeliveryId: string }>>>().data
+        .map((row) => row.chainDeliveryId);
+    };
+
+    expect(await readStaleIds()).toContain(chainDeliveryId.toString());
+    const upload = await app.inject({
+      method: 'POST',
+      url: `/api/v1/disputes/${chainDeliveryId}/evidence`,
+      headers: { authorization },
+      payload: {
+        uploadedBy: admin.address,
+        contentType: 'image/png',
+        base64Content: Buffer.concat([
+          Buffer.from('89504e470d0a1a0a', 'hex'),
+          Buffer.from(randomUUID()),
+        ]).toString('base64'),
+      },
+    });
+    expect(upload.statusCode).toBe(200);
+    expect(await readStaleIds()).not.toContain(chainDeliveryId.toString());
+  });
+
   it('gets a single dispute by chain delivery id, with an empty evidence list', async () => {
     const chainDeliveryId = await seedDispute();
 

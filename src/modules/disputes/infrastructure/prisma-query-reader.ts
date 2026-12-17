@@ -1,11 +1,24 @@
 import type { PrismaClient } from '@prisma/client';
 import type { SubmittedEvidenceReader } from '../application/list-submitted-evidence.js';
+import type { StaleDisputeReader } from '../application/list-stale-disputes.js';
 import type { WeeklyClearanceReader } from '../application/get-weekly-clearance.js';
 
 export function createPrismaDisputeQueryReader(
   prisma: PrismaClient,
-): WeeklyClearanceReader & SubmittedEvidenceReader {
+): WeeklyClearanceReader & SubmittedEvidenceReader & StaleDisputeReader {
   return {
+    listStaleDisputes(cutoff) {
+      return prisma.dispute.findMany({
+        where: {
+          status: 'OPEN',
+          raisedAt: { lt: cutoff },
+          evidence: { none: { createdAt: { gte: cutoff } } },
+        },
+        orderBy: [{ raisedAt: 'asc' }, { chainDeliveryId: 'asc' }],
+        select: { chainDeliveryId: true, raisedAt: true },
+      });
+    },
+
     async listSubmittedEvidence(userId, offset, limit) {
       const rows = await prisma.evidence.findMany({
         where: { uploadedByUserId: userId },

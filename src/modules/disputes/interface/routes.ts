@@ -1,5 +1,6 @@
 import type { createGetWeeklyClearanceUseCase } from '../application/get-weekly-clearance.js';
 import type { createListSubmittedEvidenceUseCase } from '../application/list-submitted-evidence.js';
+import type { createListStaleDisputesUseCase } from '../application/list-stale-disputes.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authenticate, ok, requireRole, requireUser } from '../../../shared/http/index.js';
 import type { EvidenceWithVerification, GetDisputeResult } from '../application/index.js';
@@ -24,10 +25,13 @@ import {
   weeklyClearanceResponseSchema,
   submittedEvidenceQuerySchema,
   submittedEvidenceResponseSchema,
+  staleDisputesQuerySchema,
+  staleDisputesResponseSchema,
 } from './schemas.js';
 import { apiErrorResponseSchema } from '../../../shared/validation/api-error-response.js';
 
 export interface DisputeUseCases {
+  listStaleDisputes: ReturnType<typeof createListStaleDisputesUseCase>;
   listSubmittedEvidence: ReturnType<typeof createListSubmittedEvidenceUseCase>;
   getWeeklyClearance: ReturnType<typeof createGetWeeklyClearanceUseCase>;
   getDispute: ReturnType<typeof createGetDisputeUseCase>;
@@ -103,6 +107,27 @@ export function createDisputeRoutes(
 ): FastifyPluginAsyncZod {
   const uploadEvidenceBodySchemaWithLimit = createUploadEvidenceBodySchema(config.evidenceMaxBytes);
   return async function disputeRoutes(app) {
+    app.get(
+      '/disputes/stale',
+      {
+        onRequest: [authenticate, requireRole('ADMIN')],
+        schema: {
+          description: 'Lists open disputes with no opening or evidence activity at or after the cutoff.',
+          security: [{ bearerAuth: [] }],
+          querystring: staleDisputesQuerySchema,
+          response: {
+            200: staleDisputesResponseSchema,
+            400: apiErrorResponseSchema,
+            401: apiErrorResponseSchema,
+            403: apiErrorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        void reply.status(200).send(ok(await useCases.listStaleDisputes(new Date(request.query.cutoff))));
+      },
+    );
+
     app.get(
       '/disputes/evidence/mine',
       {

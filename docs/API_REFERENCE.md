@@ -221,3 +221,14 @@ page. Only evidence whose recorded uploader account matches the signed-in
 account is included. Rows without a recorded uploader account are excluded.
 Invalid or unexpected query parameters return 400. Missing or invalid
 credentials return 401.
+
+## Stale open disputes
+
+`GET /api/v1/disputes/stale?cutoff=2026-01-01T00:00:00Z` requires an admin
+bearer token and a UTC ISO 8601 `cutoff`. HTTP 200 returns `data` with
+`chainDeliveryId` and `raisedAt` for open disputes raised before the cutoff
+with no evidence submitted at or after it. Results are ordered by `raisedAt`
+ascending, then by numeric chain delivery ID. A fresh evidence submission
+excludes the case for that cutoff. Missing or invalid cutoffs and unexpected
+query parameters return 400. Missing or invalid credentials return 401 and
+insufficient roles return 403.
