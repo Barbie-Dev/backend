@@ -197,3 +197,14 @@ The shared error handler (`src/shared/errors/error-handler.ts`) translates Prism
 | any other code | `500` | `INTERNAL_ERROR` | — | Unmapped Prisma codes are masked as generic `500` responses; raw database metadata is never returned to clients |
 
 Clients should treat `P2024` as a transient condition: honor the `Retry-After` header (in seconds) before retrying the request. All other mapped codes are deterministic and should not be retried without changing the request.
+
+## Weekly dispute clearance
+
+`GET /api/v1/disputes/weekly-clearance` requires an admin bearer token and
+accepts no query parameters. HTTP 200 returns an array in `data` ordered by
+`weekStart` (the Monday of the week in UTC, formatted as YYYY-MM-DD). Each row
+includes `opened`, `resolved`, and `netChange` (`opened - resolved`). Openings
+are counted by `raisedAt` and resolutions by `resolvedAt` for resolved cases,
+so a case can contribute to two different weeks. Weeks without activity are
+omitted. Unexpected query parameters return 400. Missing or invalid
+credentials return 401 and insufficient roles return 403.

@@ -1,3 +1,4 @@
+import type { createGetWeeklyClearanceUseCase } from '../application/get-weekly-clearance.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authenticate, ok, requireRole, requireUser } from '../../../shared/http/index.js';
 import type { EvidenceWithVerification, GetDisputeResult } from '../application/index.js';
@@ -18,9 +19,13 @@ import {
   resolveDisputeSplitFundsBodySchema,
   transactionResponseSchema,
   uploadEvidenceResponseSchema,
+  weeklyClearanceQuerySchema,
+  weeklyClearanceResponseSchema,
 } from './schemas.js';
+import { apiErrorResponseSchema } from '../../../shared/validation/api-error-response.js';
 
 export interface DisputeUseCases {
+  getWeeklyClearance: ReturnType<typeof createGetWeeklyClearanceUseCase>;
   getDispute: ReturnType<typeof createGetDisputeUseCase>;
   uploadEvidence: ReturnType<typeof createUploadEvidenceUseCase>;
   downloadEvidence: ReturnType<typeof createDownloadEvidenceUseCase>;
@@ -94,6 +99,27 @@ export function createDisputeRoutes(
 ): FastifyPluginAsyncZod {
   const uploadEvidenceBodySchemaWithLimit = createUploadEvidenceBodySchema(config.evidenceMaxBytes);
   return async function disputeRoutes(app) {
+    app.get(
+      '/disputes/weekly-clearance',
+      {
+        onRequest: [authenticate, requireRole('ADMIN')],
+        schema: {
+          description: 'Reports opened cases, resolved cases and net change by UTC week. No query parameters.',
+          security: [{ bearerAuth: [] }],
+          querystring: weeklyClearanceQuerySchema,
+          response: {
+            200: weeklyClearanceResponseSchema,
+            400: apiErrorResponseSchema,
+            401: apiErrorResponseSchema,
+            403: apiErrorResponseSchema,
+          },
+        },
+      },
+      async (_request, reply) => {
+        void reply.status(200).send(ok(await useCases.getWeeklyClearance()));
+      },
+    );
+
     app.get(
       '/disputes/:chainDeliveryId',
       { schema: { params: disputeIdParamsSchema, response: { 200: getDisputeResponseSchema } } },

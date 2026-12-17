@@ -195,3 +195,13 @@ export const uploadEvidenceResponseSchema = z.object({
 });
 
 export const evidenceIdParamsSchema = z.object({ evidenceId: z.string().uuid() });
+
+export const weeklyClearanceQuerySchema = z.object({}).strict();
+export const weeklyClearanceResponseSchema = z.object({
+  data: z.array(z.object({
+    weekStart: z.string().date(),
+    opened: z.number().int().nonnegative(),
+    resolved: z.number().int().nonnegative(),
+    netChange: z.number().int(),
+  })),
+});

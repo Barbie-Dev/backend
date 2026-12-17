@@ -110,6 +110,31 @@ describe.skipIf(!dbAvailable)('dispute routes (integration)', () => {
     return chainDeliveryId;
   }
 
+  it('counts a dispute in its separate UTC opening and resolution weeks', async () => {
+    const { accessToken } = await registerWithWallet('ADMIN');
+    const chainDeliveryId = await seedDispute();
+    await prisma.dispute.update({
+      where: { chainDeliveryId },
+      data: {
+        raisedAt: new Date('1901-01-06T23:59:59Z'),
+        resolvedAt: new Date('1901-01-07T00:00:00Z'),
+        status: 'RESOLVED_REFUND',
+      },
+    });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/disputes/weekly-clearance',
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(response.statusCode).toBe(200);
+    const weeks = response.json<SuccessBody<Array<{ weekStart: string }>>>().data;
+    expect(weeks.filter(({ weekStart }) => weekStart === '1900-12-31' || weekStart === '1901-01-07'))
+      .toEqual([
+        { weekStart: '1900-12-31', opened: 1, resolved: 0, netChange: 1 },
+        { weekStart: '1901-01-07', opened: 0, resolved: 1, netChange: -1 },
+      ]);
+  });
+
   it('gets a single dispute by chain delivery id, with an empty evidence list', async () => {
     const chainDeliveryId = await seedDispute();
 
